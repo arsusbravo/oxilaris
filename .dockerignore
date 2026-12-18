@@ -1,0 +1,46 @@
+.git
+.github
+.gitattributes
+.claude
+.idea
+.vscode
+.DS_Store
+
+# Secrets and data
+.env
+.env.*
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite-journal
+auth.json
+
+# Installed / built inside the image
+node_modules
+vendor
+public/build
+public/hot
+# Local symlink points to a host path; recreated by storage:link in the container
+public/storage
+
+# Tests, docs and dev-only files
+tests
+phpunit.xml
+.phpunit.cache
+.phpunit.result.cache
+compose.dev.yaml
+vite.docker.config.js
+Dockerfile
+.dockerignore
+
+# Logs and caches (bootstrap/cache may hold a manifest that lists dev-only packages)
+*.log
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/framework/testing/*
+storage/app/public/*
+storage/app/private/*
+storage/pail
+bootstrap/cache/*.php

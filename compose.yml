@@ -1,0 +1,68 @@
+# Production. Started on the server with: docker compose up -d --build
+# Traefik (network "proxy") and MySQL 8.4 (network "db", host "mysql") run separately.
+
+services:
+  app:
+    image: ${SITE}:latest
+    build: .
+    env_file: .env
+    restart: unless-stopped
+    environment:
+      AUTORUN_ENABLED: "true"            # storage:link, migrate --force, optimize. Never seeds or wipes.
+      AUTORUN_LARAVEL_MIGRATION_SEED: "false"
+      PHP_OPCACHE_ENABLE: "1"
+    volumes:
+      - storage:/var/www/html/storage/app
+    networks:
+      - proxy
+      - db
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.${SITE}.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.${SITE}.entrypoints=websecure
+      - traefik.http.routers.${SITE}.tls.certresolver=le
+      - traefik.http.services.${SITE}.loadbalancer.server.port=8080
+      - traefik.docker.network=proxy
+
+  # Runs the queued jobs (store import, AI ad copy, marketplace export).
+  queue:
+    image: ${SITE}:latest
+    pull_policy: never
+    env_file: .env
+    restart: unless-stopped
+    command: ["php", "/var/www/html/artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600"]
+    stop_signal: SIGTERM
+    stop_grace_period: 120s
+    environment:
+      AUTORUN_ENABLED: "false"           # only the app container runs migrations
+      PHP_OPCACHE_ENABLE: "1"
+    volumes:
+      - storage:/var/www/html/storage/app
+    networks:
+      - db
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "healthcheck-queue"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+# No "scheduler" service: the app defines no scheduled tasks.
+
+volumes:
+  storage:
+
+networks:
+  proxy:
+    external: true
+  db:
+    external: true
